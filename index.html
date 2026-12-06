@@ -101,12 +101,90 @@
     .user-breakdown { display: flex; justify-content: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
     .user-badge-small { background: var(--bg); padding: 4px 10px; border-radius: 15px; font-size: 12px; border: 1px solid #DCC0A6; font-weight: bold; }
 
-    .history-item { background: white; border-radius: 10px; padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .history-item { 
+      background: white; 
+      border-radius: 10px; 
+      padding: 12px; 
+      margin-bottom: 10px; 
+      display: flex; 
+      flex-direction: column; 
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
     .cat-main-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .cat-name { font-size: 16px; font-weight: bold; }
+    .cat-name { font-size: 16px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+    .cat-arrow { font-size: 11px; color: #aaa; transition: transform 0.2s; display: inline-block; }
+    .history-item.open .cat-arrow { transform: rotate(180deg); color: var(--primary); }
     .cat-total { font-size: 18px; font-weight: bold; color: var(--primary); }
     .cat-sub-row { display: flex; gap: 15px; font-size: 13px; color: #666; border-top: 1px dashed #eee; padding-top: 8px; }
     .cat-user-amt { font-weight: bold; color: var(--text); }
+
+    .cat-details {
+      display: none;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f0e6dc;
+      cursor: default;
+    }
+    .history-item.open .cat-details { display: block; }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px dotted #eee;
+      font-size: 13px;
+      gap: 8px;
+    }
+    .detail-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .detail-left { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .detail-meta { font-size: 11px; color: #999; }
+    .detail-title { color: var(--text); font-weight: 500; word-break: break-word; }
+    .detail-note { color: #888; font-weight: normal; font-size: 12px; }
+    .detail-right-wrap { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .detail-right { text-align: right; }
+    .detail-amt { font-weight: bold; color: var(--primary); font-size: 14px; }
+    .detail-user { font-size: 11px; color: #888; }
+
+    /* 刪除按鈕 */
+    .delete-btn {
+      background: #FFF0F0;
+      border: 1px solid #FFCDD2;
+      color: #D32F2F;
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 13px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .delete-btn:active { transform: scale(0.92); }
+    .delete-btn:disabled { opacity: 0.4; cursor: default; }
+
+    .detail-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #eee;
+      font-size: 12px;
+      color: #666;
+    }
+    .page-btn {
+      background: var(--bg);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .page-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
 
     .bottom-nav {
       position: fixed;
@@ -236,12 +314,14 @@
       "運動": ["健身房", "教練課", "桌球課", "其他"],
       "娛樂": ["吉他課","表演/電影/展覽", "訂閱", "其他"],
       "旅遊": ["機票", "住宿", "餐飲", "交通", "藥妝", "紀念品", "其他"],
-      "居家": ["水電瓦斯", "網路/電信", "剪頭髮", "稅", "其他"],
+      "居家": ["水電瓦斯", "網路/電信", "稅"],
       "其他": ["醫療", "紅包/交際", "未分類"]
     };
 
+    const PAGE_SIZE = 5;
     let currentViewDate = new Date();
     let allExpenseData = null; 
+    let currentMonthCategories = [];
 
     document.addEventListener("DOMContentLoaded", () => {
       const today = new Date().toISOString().split('T')[0];
@@ -353,6 +433,111 @@
       }
     }
 
+    function buildCategoryDetailsHtml(catIndex) {
+      const entry = currentMonthCategories[catIndex];
+      const items = entry.items;
+      const totalPages = Math.ceil(items.length / PAGE_SIZE);
+      const start = entry.page * PAGE_SIZE;
+      const pageItems = items.slice(start, start + PAGE_SIZE);
+
+      let html = '';
+      pageItems.forEach((item, i) => {
+        const itemIndex = start + i;
+        const d = new Date(item.date);
+        const dateStr = `${d.getMonth() + 1}/${d.getDate()}`;
+        const noteHtml = item.note ? `<span class="detail-note">（${item.note}）</span>` : '';
+
+        html += `
+          <div class="detail-row">
+            <div class="detail-left">
+              <div class="detail-meta">${dateStr}</div>
+              <div class="detail-title">${item.subCategory}${noteHtml}</div>
+            </div>
+            <div class="detail-right-wrap">
+              <div class="detail-right">
+                <div class="detail-amt">$${Number(item.amount).toLocaleString()}</div>
+                <div class="detail-user">${item.user}</div>
+              </div>
+              <button type="button" class="delete-btn" onclick="deleteExpense(${catIndex}, ${itemIndex}, this, event)" title="刪除此筆紀錄">🗑️</button>
+            </div>
+          </div>
+        `;
+      });
+
+      if (totalPages > 1) {
+        html += `
+          <div class="detail-pagination">
+            <button type="button" class="page-btn" onclick="changeDetailPage(${catIndex}, -1, event)" ${entry.page === 0 ? 'disabled' : ''}>◀ 上一頁</button>
+            <span>第 ${entry.page + 1} / ${totalPages} 頁（共 ${items.length} 筆）</span>
+            <button type="button" class="page-btn" onclick="changeDetailPage(${catIndex}, 1, event)" ${entry.page >= totalPages - 1 ? 'disabled' : ''}>下一頁 ▶</button>
+          </div>
+        `;
+      }
+
+      return html;
+    }
+
+    function changeDetailPage(catIndex, delta, event) {
+      event.stopPropagation();
+      const entry = currentMonthCategories[catIndex];
+      const totalPages = Math.ceil(entry.items.length / PAGE_SIZE);
+      const nextPage = entry.page + delta;
+
+      if (nextPage >= 0 && nextPage < totalPages) {
+        entry.page = nextPage;
+        const container = document.getElementById(`cat-details-${catIndex}`);
+        if (container) {
+          container.innerHTML = buildCategoryDetailsHtml(catIndex);
+        }
+      }
+    }
+
+    // === 新增：刪除單筆紀錄函式 ===
+    function deleteExpense(catIndex, itemIndex, btnEl, event) {
+      event.stopPropagation();
+      const item = currentMonthCategories[catIndex].items[itemIndex];
+      if (!item || !item.rowIndex) {
+        alert('無法取得資料列號，請先確認 GAS 已重新部署新版本，再按重新整理。');
+        return;
+      }
+
+      const notePart = item.note ? `（${item.note}）` : '';
+      const confirmMsg = `確定要刪除這筆紀錄嗎？\n\n${item.date}\n${item.mainCategory} - ${item.subCategory}${notePart}\n$${Number(item.amount).toLocaleString()}（${item.user}）`;
+      if (!confirm(confirmMsg)) return;
+
+      btnEl.disabled = true;
+      btnEl.innerText = '…';
+
+      fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'delete',
+          rowIndex: item.rowIndex,
+          date: item.date,
+          subCategory: item.subCategory,
+          amount: item.amount
+        })
+      })
+      .then(response => response.json())
+      .then(result => {
+        if (result.status === 'success') {
+          // 刪除成功後重新從試算表拉取最新資料並更新統計
+          loadMonthlyStats(true);
+        } else {
+          alert('刪除失敗：' + result.message);
+          btnEl.disabled = false;
+          btnEl.innerText = '🗑️';
+        }
+      })
+      .catch(err => {
+        alert('網路錯誤，刪除失敗，請稍後再試。');
+        console.error(err);
+        btnEl.disabled = false;
+        btnEl.innerText = '🗑️';
+      });
+    }
+
     function renderStats() {
       if(!allExpenseData) return; 
 
@@ -380,18 +565,20 @@
           const user = item.user;
           const amount = Number(item.amount) || 0;
           
-          if (!categoryStats[cat]) { categoryStats[cat] = { total: 0 }; }
+          if (!categoryStats[cat]) { categoryStats[cat] = { total: 0, items: [] }; }
           if (!categoryStats[cat][user]) { categoryStats[cat][user] = 0; }
           if (!userTotals[user]) { userTotals[user] = 0; }
           
           categoryStats[cat].total += amount;
           categoryStats[cat][user] += amount;
+          categoryStats[cat].items.push(item);
           grandTotal += amount;
           userTotals[user] += amount;
         }
       });
 
       if (grandTotal === 0) {
+        currentMonthCategories = [];
         listContainer.innerHTML = '<div style="text-align:center; color:#888; font-size:14px; margin-top:20px;">這個月沒有記帳紀錄喔！</div>';
         return;
       }
@@ -409,23 +596,35 @@
       html += `</div></div>`;
 
       const sortedCategories = Object.entries(categoryStats).sort((a, b) => b[1].total - a[1].total);
+      currentMonthCategories = [];
 
-      sortedCategories.forEach(([cat, data]) => {
+      sortedCategories.forEach(([cat, data], idx) => {
+        const sortedItems = [...data.items].reverse().sort((a, b) => new Date(b.date) - new Date(a.date));
+        currentMonthCategories.push({ cat, items: sortedItems, page: 0 });
+
+        const detailsHtml = buildCategoryDetailsHtml(idx);
+
         html += `
-          <div class="history-item">
+          <div class="history-item" onclick="this.classList.toggle('open')">
             <div class="cat-main-row">
-              <div class="cat-name">${cat}</div>
+              <div class="cat-name">${cat} <span class="cat-arrow">▼</span></div>
               <div class="cat-total">$${data.total.toLocaleString()}</div>
             </div>
             <div class="cat-sub-row">
         `;
         
-        const users = Object.keys(data).filter(k => k !== 'total');
+        const users = Object.keys(data).filter(k => k !== 'total' && k !== 'items');
         users.forEach(u => {
            html += `<div>${u}: <span class="cat-user-amt">$${data[u].toLocaleString()}</span></div>`;
         });
 
-        html += `</div></div>`;
+        html += `
+            </div>
+            <div class="cat-details" id="cat-details-${idx}" onclick="event.stopPropagation()">
+              ${detailsHtml}
+            </div>
+          </div>
+        `;
       });
 
       listContainer.innerHTML = html;
@@ -457,12 +656,10 @@
       .then(response => response.json())
       .then(result => {
         if(result.status === 'success') {
-          // 清空欄位
           document.getElementById('amount').value = '';
           document.getElementById('note').value = '';
           document.getElementById('date').value = new Date().toISOString().split('T')[0];
           
-          // 顯示綠色成功按鈕動畫，2秒後恢復
           submitBtn.innerText = '✅ 記帳成功';
           submitBtn.style.backgroundColor = '#4CAF50';
           setTimeout(() => {
@@ -470,7 +667,6 @@
             submitBtn.style.backgroundColor = 'var(--primary)';
           }, 2000);
 
-          // 保持在輸入頁面，但背景偷偷更新伺服器資料
           currentViewDate = new Date(); 
           loadMonthlyStats(true);
           
